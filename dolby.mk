@@ -117,7 +117,7 @@ PRODUCT_PACKAGES += \
     libhwdapaidl \
     libswgamedapaidl
 
-# Dolby Vision (AIDL DVS + Codec2 filter plugin, from onyx)
+# Dolby Vision (AIDL DVS, from onyx)
 PRODUCT_COPY_FILES += \
     $(DOLBY_PATH)/proprietary/vendor/etc/dolby_vision.cfg:$(TARGET_COPY_OUT_VENDOR)/etc/dolby_vision.cfg \
     $(DOLBY_PATH)/proprietary/odm/etc/init/dvs-aidl-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/dvs-aidl-service.rc \
@@ -125,11 +125,18 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGES += \
     dvs-aidl-service \
-    libdolbydecoderprocessor \
     libdolbyeglcore \
     libdolbyottcameracontrol \
-    libqcodec2_dolbydecoderfilter \
     libsensorndkbridge
+
+# The onyx Codec2 decoder filter (libqcodec2_dolbydecoderfilter and its
+# libdolbydecoderprocessor) is built against a newer QC2 framework than the
+# marble vendor ships (QC2Buffer::addInfo(..., bool), getInfo,
+# codecUserData and QC2Filter::onFilter{Input,Output}Done differ), so it fails
+# check_elf. Re-enable once a QC2-compatible blob is available.
+#PRODUCT_PACKAGES += \
+#    libdolbydecoderprocessor \
+#    libqcodec2_dolbydecoderfilter
 
 # Shim
 PRODUCT_PACKAGES += \
