@@ -117,22 +117,19 @@ PRODUCT_PACKAGES += \
     libhwdapaidl \
     libswgamedapaidl
 
-# Dolby vision Proprietary blobs
+# Dolby Vision (AIDL DVS + Codec2 filter plugin, from onyx)
 PRODUCT_COPY_FILES += \
     $(DOLBY_PATH)/proprietary/vendor/etc/dolby_vision.cfg:$(TARGET_COPY_OUT_VENDOR)/etc/dolby_vision.cfg \
-    $(DOLBY_PATH)/proprietary/vendor/etc/init/vendor.dolbyvision.media.c2@1.0-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.dolbyvision.media.c2@1.0-service.rc
+    $(DOLBY_PATH)/proprietary/odm/etc/init/dvs-aidl-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/dvs-aidl-service.rc \
+    $(DOLBY_PATH)/proprietary/odm/etc/vintf/manifest/dvs-aidl-service.xml:$(TARGET_COPY_OUT_ODM)/etc/vintf/manifest/dvs-aidl-service.xml
 
 PRODUCT_PACKAGES += \
-    c2.dolby.avc.dec \
-    c2.dolby.avc.sec.dec \
-    c2.dolby.client \
-    c2.dolby.egl \
-    c2.dolby.hevc.dec \
-    c2.dolby.hevc.sec.dec \
-    c2.dolby.store \
+    dvs-aidl-service \
+    libdolbydecoderprocessor \
+    libdolbyeglcore \
     libdolbyottcameracontrol \
-    libdolbyvision \
-    dolbycodec2
+    libqcodec2_dolbydecoderfilter \
+    libsensorndkbridge
 
 # Shim
 PRODUCT_PACKAGES += \
