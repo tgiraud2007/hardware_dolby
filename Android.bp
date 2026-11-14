@@ -44,7 +44,7 @@ cc_prebuilt_library_shared {
 	target: {
 		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libdlbdsservice.so"],
-			shared_libs: ["libutils", "libcutils", "libstagefright_foundation", "liblog", "libxml2", "libcrypto", "libdapparamstorage", "libsqlite", "libc++", "libc", "libm", "libdl", ],
+			shared_libs: ["libutils", "libstagefright_foundation", "liblog", "libxml2", "libcrypto", "libdapparamstorage", "libsqlite", "libc++", "libc", "libm", "libdl", ],
 		},
 	},
 	compile_multilib: "64",
@@ -95,7 +95,7 @@ cc_prebuilt_library_shared {
 	target: {
 		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcodec2_soft_ac4dec.so"],
-			shared_libs: ["libdeccfg", "libstagefright_foundation", "libcutils", "libdmshal", "server_configurable_flags", "libaconfig_storage_read_api_cc", "libbase", "liblog", "libcodec2", "libcodec2_hal_common", "libcodec2_vndk", "libutils", "libcodec2_soft_common", "libcodec2_store_dolby", "libc++", "libc", "libm", "libdl", ],
+			shared_libs: ["libdeccfg", "libstagefright_foundation", "libcutils", "libdmshal", "libhidlbase", "vendor.dolby.hardware.dms@2.0", "server_configurable_flags", "libaconfig_storage_read_api_cc", "libbase", "liblog", "libcodec2", "libcodec2_hal_common", "libcodec2_vndk", "libutils", "libcodec2_soft_common", "libcodec2_store_dolby", "libc++", "libc", "libm", "libdl", ],
 		},
 	},
 	compile_multilib: "64",
@@ -259,7 +259,7 @@ cc_prebuilt_library_shared {
 	target: {
 		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/soundfx/libdlbvolaidl.so"],
-			shared_libs: ["libaudioutils", "libstagefright_foundation", "libdlbpreg", "liblog", "android.hardware.audio.effect-V2-ndk", "android.hardware.common-V2-ndk", "android.hardware.common.fmq-V1-ndk", "libaudioaidlcommon", "libbase", "libbinder_ndk", "libcutils", "libfmq", "libutils", "libdapparamstorage", "libc++", "libc", "libm", "libdl", ],
+			shared_libs: ["libaudioutils", "libstagefright_foundation", "libdlbpreg", "liblog", "android.hardware.audio.effect-V2-ndk", "android.media.audio.common.types-V3-ndk", "android.hardware.common-V2-ndk", "android.hardware.common.fmq-V1-ndk", "libaudioaidlcommon", "libbase", "libbinder_ndk", "libcutils", "libfmq", "libutils", "libc++", "libc", "libm", "libdl", ],
 		},
 	},
 	compile_multilib: "64",
@@ -269,14 +269,14 @@ cc_prebuilt_library_shared {
 }
 
 cc_prebuilt_library_shared {
-	name: "libhwdapaidl",
+	name: "libswdapaidl",
 	owner: "xiaomi",
 	strip: {
 		none: true,
 	},
 	target: {
 		android_arm64: {
-			srcs: ["proprietary/vendor/lib64/soundfx/libhwdapaidl.so"],
+			srcs: ["proprietary/vendor/lib64/soundfx/libswdapaidl.so"],
 			shared_libs: ["libaudioutils", "libdapparamstorage", "libdlbpreg", "libdmshal", "liblog", "libaudio_aidl_conversion_common_ndk_prebuilt", "android.hardware.audio.effect-V2-ndk", "android.hardware.common-V2-ndk", "android.media.audio.common.types-V3-ndk", "android.hardware.common.fmq-V1-ndk", "libaudioaidlcommon", "libbase", "libbinder_ndk", "libcutils", "libfmq", "libutils", "libstagefright_foundation", "libc++", "libc", "libm", "libdl", ],
 		},
 	},
@@ -295,7 +295,7 @@ cc_prebuilt_library_shared {
 	target: {
 		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/soundfx/libswgamedapaidl.so"],
-			shared_libs: ["libaudioutils", "libdapparamstorage", "libstagefright_foundation", "libdlbpreg", "libdmshal", "liblog", "libaudio_aidl_conversion_common_ndk_prebuilt", "android.hardware.audio.effect-V2-ndk", "android.hardware.common-V2-ndk", "android.hardware.common.fmq-V1-ndk", "libaudioaidlcommon", "libbase", "libbinder_ndk", "libcutils", "libfmq", "libutils", "libc++", "libc", "libm", "libdl", ],
+			shared_libs: ["libaudioutils", "libdapparamstorage", "libstagefright_foundation", "libdlbpreg", "libdmshal", "liblog", "libaudio_aidl_conversion_common_ndk_prebuilt", "android.hardware.audio.effect-V2-ndk", "android.media.audio.common.types-V3-ndk", "android.hardware.common-V2-ndk", "android.hardware.common.fmq-V1-ndk", "libaudioaidlcommon", "libbase", "libbinder_ndk", "libcutils", "libfmq", "libutils", "libc++", "libc", "libm", "libdl", ],
 		},
 	},
 	compile_multilib: "64",

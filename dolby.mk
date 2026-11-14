@@ -35,7 +35,6 @@ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
 # Configs
 PRODUCT_COPY_FILES += \
     $(DOLBY_PATH)/configs/dax-default.xml:$(TARGET_COPY_OUT_VENDOR)/etc/dolby/dax-default.xml \
-    $(DOLBY_PATH)/configs/dax-default-spatializer.xml:$(TARGET_COPY_OUT_VENDOR)/etc/dolby/dax-default-spatializer.xml \
     $(DOLBY_PATH)/configs/media_codecs_dolby_audio.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_dolby_audio.xml
 
 # Dolby VNDK libs
@@ -116,11 +115,8 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     libaudio_aidl_conversion_common_ndk_prebuilt \
     libdlbvolaidl \
-    libhwdapaidl \
-    libspatializerparamstorage \
-    libswgamedapaidl \
-    libswspatializeraidl \
-    libswspatializeraidl_ext
+    libswdapaidl \
+    libswgamedapaidl
 
 # Dolby Vision (AIDL DVS, from onyx)
 PRODUCT_COPY_FILES += \
