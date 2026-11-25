@@ -35,7 +35,8 @@ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
 # Configs
 PRODUCT_COPY_FILES += \
     $(DOLBY_PATH)/configs/dax-default.xml:$(TARGET_COPY_OUT_VENDOR)/etc/dolby/dax-default.xml \
-    $(DOLBY_PATH)/configs/media_codecs_dolby_audio.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_dolby_audio.xml
+    $(DOLBY_PATH)/configs/media_codecs_dolby_audio.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_dolby_audio.xml \
+    $(DOLBY_PATH)/configs/media_codecs_dolby_vision.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_dolby_vision.xml
 
 # Dolby VNDK libs
 PRODUCT_PACKAGES += \
@@ -119,28 +120,20 @@ PRODUCT_PACKAGES += \
     libswdapaidl \
     libswgamedapaidl
 
-# Dolby Vision (AIDL DVS, from onyx)
+# Dolby Vision (AIDL Codec2 service + open-source AIDL DolbyC2Client bridge + stock marble decoders)
 PRODUCT_COPY_FILES += \
-    $(DOLBY_PATH)/proprietary/vendor/etc/dolby_vision.cfg:$(TARGET_COPY_OUT_VENDOR)/etc/dolby_vision.cfg \
-    $(DOLBY_PATH)/proprietary/odm/etc/init/dvs-aidl-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/dvs-aidl-service.rc \
-    $(DOLBY_PATH)/proprietary/odm/etc/vintf/manifest/dvs-aidl-service.xml:$(TARGET_COPY_OUT_ODM)/etc/vintf/manifest/dvs-aidl-service.xml
+    $(DOLBY_PATH)/proprietary/vendor/etc/dolby_vision.cfg:$(TARGET_COPY_OUT_VENDOR)/etc/dolby_vision.cfg
 
 PRODUCT_PACKAGES += \
-    dvs-aidl-service \
-    libdolbyeglcore \
+    c2.dolby.avc.dec \
+    c2.dolby.avc.sec.dec \
+    c2.dolby.client \
+    c2.dolby.egl \
+    c2.dolby.hevc.dec \
+    c2.dolby.hevc.sec.dec \
+    c2.dolby.store \
+    dolbycodec2 \
     libdolbyottcameracontrol \
-    libsensorndkbridge
+    libdolbyvision
 
-# The onyx Codec2 decoder filter (libqcodec2_dolbydecoderfilter and its
-# libdolbydecoderprocessor) is built against a newer QC2 framework than the
-# marble vendor ships (QC2Buffer::addInfo(..., bool), getInfo,
-# codecUserData and QC2Filter::onFilter{Input,Output}Done differ), so it fails
-# check_elf. Re-enable once a QC2-compatible blob is available.
-#PRODUCT_PACKAGES += \
-#    libdolbydecoderprocessor \
-#    libqcodec2_dolbydecoderfilter
-
-# Shim
-PRODUCT_PACKAGES += \
-    libcodec2_hidl_shim.vendor
 

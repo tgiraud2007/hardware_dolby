@@ -13,9 +13,6 @@
 // limitations under the License.
 
 soong_namespace {
-    imports: [
-        "vendor/xiaomi/sm8450-common",
-    ],
 }
 
 cc_prebuilt_library_shared {
@@ -374,7 +371,7 @@ cc_prebuilt_library_shared {
 }
 
 cc_prebuilt_library_shared {
-    name: "libdolbyeglcore",
+    name: "c2.dolby.store",
     owner: "xiaomi",
     strip: {
         none: true,
@@ -382,16 +379,18 @@ cc_prebuilt_library_shared {
     target: {
         android_arm64: {
             srcs: [
-                "proprietary/vendor/lib64/libdolbyeglcore.so",
+                "proprietary/vendor/lib64/c2.dolby.store.so",
             ],
             shared_libs: [
-                "libEGL",
-                "libGLESv3",
-                "libnativewindow",
+                "android.hardware.media.c2@1.0",
+                "libbase",
+                "libcodec2",
+                "libcodec2_hidl@1.0",
+                "libcodec2_vndk",
                 "libcutils",
+                "libdmabufheap",
                 "liblog",
                 "libutils",
-                "libui",
                 "libc++",
                 "libc",
                 "libm",
@@ -405,7 +404,7 @@ cc_prebuilt_library_shared {
 }
 
 cc_prebuilt_library_shared {
-    name: "libdolbydecoderprocessor",
+    name: "c2.dolby.egl",
     owner: "xiaomi",
     strip: {
         none: true,
@@ -413,9 +412,44 @@ cc_prebuilt_library_shared {
     target: {
         android_arm64: {
             srcs: [
-                "proprietary/vendor/lib64/libdolbydecoderprocessor.so",
+                "proprietary/vendor/lib64/c2.dolby.egl.so",
             ],
             shared_libs: [
+                "libui",
+                "libGLESv3",
+                "libEGL",
+                "liblog",
+                "libcutils",
+                "libstagefright_foundation",
+                "libc++",
+                "libc",
+                "libm",
+                "libdl",
+            ],
+        },
+    },
+    compile_multilib: "64",
+    prefer: true,
+    soc_specific: true,
+}
+
+cc_prebuilt_library_shared {
+    name: "libdolbyvision",
+    owner: "xiaomi",
+    strip: {
+        none: true,
+    },
+    target: {
+        android_arm64: {
+            srcs: [
+                "proprietary/vendor/lib64/libdolbyvision.so",
+            ],
+            shared_libs: [
+                "libbase",
+                "libcodec2",
+                "libcodec2_vndk",
+                "android.hardware.media.c2@1.0",
+                "libcodec2_hidl@1.0",
                 "liblog",
                 "libEGL",
                 "libGLESv2",
@@ -425,10 +459,8 @@ cc_prebuilt_library_shared {
                 "libcutils",
                 "libdolbyottcameracontrol",
                 "libhidlbase",
-                "libnativewindow",
-                "libdolbyeglcore",
-                "libcodec2_vndk",
-                "libcodec2",
+                "c2.dolby.egl",
+                "c2.dolby.client",
                 "libc++",
                 "libc",
                 "libm",
@@ -442,7 +474,7 @@ cc_prebuilt_library_shared {
 }
 
 cc_prebuilt_library_shared {
-    name: "libqcodec2_dolbydecoderfilter",
+    name: "c2.dolby.avc.dec",
     owner: "xiaomi",
     strip: {
         none: true,
@@ -450,51 +482,25 @@ cc_prebuilt_library_shared {
     target: {
         android_arm64: {
             srcs: [
-                "proprietary/vendor/lib64/libqcodec2_dolbydecoderfilter.so",
+                "proprietary/vendor/lib64/c2.dolby.avc.dec.so",
             ],
             shared_libs: [
-                "libutils",
-                "libcutils",
-                "liblog",
-                "libcodec2_vndk",
-                "libqcodec2_base",
-                "libqcodec2_utils",
-                "libqcodec2_basecodec",
-                "libqcodec2_filterbase",
-                "libqcodec2_platform",
-                "qti.video.utils.videobufferlayout",
-                "libdolbydecoderprocessor",
-                "libstagefright_foundation",
-                "libnativewindow",
-                "libc++",
-                "libc",
-                "libm",
-                "libdl",
-            ],
-        },
-    },
-    compile_multilib: "64",
-    prefer: true,
-    soc_specific: true,
-}
-
-cc_prebuilt_library_shared {
-    name: "libsensorndkbridge",
-    owner: "xiaomi",
-    strip: {
-        none: true,
-    },
-    target: {
-        android_arm64: {
-            srcs: [
-                "proprietary/vendor/lib64/libsensorndkbridge.so",
-            ],
-            shared_libs: [
+                "libstagefright_foundation-v33",
+                "android.hardware.media.c2@1.0",
+                "libcodec2_hidl@1.0",
                 "libbase",
-                "libbinder_ndk",
+                "libcodec2",
+                "libcodec2_vndk",
                 "libutils",
-                "android.frameworks.sensorservice-V1-ndk",
-                "android.hardware.sensors-V3-ndk",
+                "libcodec2_soft_common",
+                "libcutils",
+                "liblog",
+                "libsfplugin_ccodec_utils",
+                "libstagefright_foundation",
+                "c2.dolby.store",
+                "c2.dolby.client",
+                "libstagefright_bufferpool@2.0.1",
+                "libdolbyvision",
                 "libc++",
                 "libc",
                 "libm",
@@ -507,21 +513,34 @@ cc_prebuilt_library_shared {
     soc_specific: true,
 }
 
-cc_prebuilt_binary {
-    name: "dvs-aidl-service",
+cc_prebuilt_library_shared {
+    name: "c2.dolby.avc.sec.dec",
     owner: "xiaomi",
+    strip: {
+        none: true,
+    },
     target: {
         android_arm64: {
             srcs: [
-                "proprietary/odm/bin/hw/dvs-aidl-service",
+                "proprietary/vendor/lib64/c2.dolby.avc.sec.dec.so",
             ],
             shared_libs: [
-                "libbinder_ndk",
-                "libdolbyottcameracontrol",
-                "libsensorndkbridge",
-                "liblog",
+                "libstagefright_foundation-v33",
+                "android.hardware.media.c2@1.0",
+                "libcodec2_hidl@1.0",
+                "libbase",
+                "libcodec2",
+                "libcodec2_vndk",
                 "libutils",
+                "libcodec2_soft_common",
                 "libcutils",
+                "liblog",
+                "libsfplugin_ccodec_utils",
+                "libstagefright_foundation",
+                "c2.dolby.store",
+                "c2.dolby.client",
+                "libstagefright_bufferpool@2.0.1",
+                "libdolbyvision",
                 "libc++",
                 "libc",
                 "libm",
@@ -530,10 +549,86 @@ cc_prebuilt_binary {
         },
     },
     compile_multilib: "64",
+    prefer: true,
+    soc_specific: true,
+}
+
+cc_prebuilt_library_shared {
+    name: "c2.dolby.hevc.dec",
+    owner: "xiaomi",
     strip: {
         none: true,
     },
-    relative_install_path: "hw",
+    target: {
+        android_arm64: {
+            srcs: [
+                "proprietary/vendor/lib64/c2.dolby.hevc.dec.so",
+            ],
+            shared_libs: [
+                "libstagefright_foundation-v33",
+                "android.hardware.media.c2@1.0",
+                "libcodec2_hidl@1.0",
+                "libbase",
+                "libcodec2",
+                "libcodec2_vndk",
+                "libutils",
+                "libcodec2_soft_common",
+                "libcutils",
+                "liblog",
+                "libsfplugin_ccodec_utils",
+                "libstagefright_foundation",
+                "c2.dolby.store",
+                "c2.dolby.client",
+                "libstagefright_bufferpool@2.0.1",
+                "libdolbyvision",
+                "libc++",
+                "libc",
+                "libm",
+                "libdl",
+            ],
+        },
+    },
+    compile_multilib: "64",
     prefer: true,
-    device_specific: true,
+    soc_specific: true,
+}
+
+cc_prebuilt_library_shared {
+    name: "c2.dolby.hevc.sec.dec",
+    owner: "xiaomi",
+    strip: {
+        none: true,
+    },
+    target: {
+        android_arm64: {
+            srcs: [
+                "proprietary/vendor/lib64/c2.dolby.hevc.sec.dec.so",
+            ],
+            shared_libs: [
+                "libstagefright_foundation-v33",
+                "android.hardware.media.c2@1.0",
+                "libcodec2_hidl@1.0",
+                "libbase",
+                "libcodec2",
+                "libcodec2_vndk",
+                "libutils",
+                "libcodec2_soft_common",
+                "libcutils",
+                "liblog",
+                "libsfplugin_ccodec_utils",
+                "libstagefright_foundation",
+                "c2.dolby.store",
+                "c2.dolby.client",
+                "libstagefright_bufferpool@2.0.1",
+                "libdolbyvision",
+                "libc++",
+                "libc",
+                "libm",
+                "libdl",
+            ],
+        },
+    },
+    compile_multilib: "64",
+    prefer: true,
+    soc_specific: true,
 }
