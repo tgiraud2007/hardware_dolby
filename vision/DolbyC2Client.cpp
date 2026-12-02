@@ -15,14 +15,18 @@
 #include <aidl/android/hardware/media/c2/IComponentInterface.h>
 #include <aidl/android/hardware/media/c2/IComponentStore.h>
 #include <aidl/android/hardware/media/c2/IConfigurable.h>
+#include <android/binder_auto_utils.h>
+#include <android/binder_ibinder.h>
 #include <android/binder_manager.h>
 #include <bufferpool2/ClientManager.h>
 #include <codec2/aidl/BufferTypes.h>
 #include <codec2/aidl/ParamTypes.h>
 #include <log/log.h>
 
+#include <cstring>
 #include <limits>
 #include <mutex>
+#include <unordered_set>
 
 namespace android {
 
@@ -46,6 +50,19 @@ c2_status_t getC2Status(const ::ndk::ScopedAStatus& transStatus, const char* met
         return C2_CORRUPTED;
     }
     return C2_OK;
+}
+
+void logRefusedParam(const C2Param* param) {
+    if (!param) {
+        return;
+    }
+    uint32_t firstWord = 0;
+    if (param->size() >= sizeof(C2Param) + sizeof(uint32_t)) {
+        std::memcpy(&firstWord, reinterpret_cast<const uint8_t*>(param) + sizeof(C2Param),
+                    sizeof(firstWord));
+    }
+    ALOGW("Interface::config: codec refused param index=0x%08x (val0=0x%08x)",
+          param->index(), firstWord);
 }
 
 class AidlParamReflector : public C2ParamReflector {
@@ -191,9 +208,40 @@ struct DolbyC2Client::ComponentState {
         }
     };
 
+    static void onBinderDied(void* cookie) {
+        auto* weak = static_cast<std::weak_ptr<ComponentState>*>(cookie);
+        if (!weak) {
+            return;
+        }
+        std::shared_ptr<ComponentState> comp = weak->lock();
+        if (!comp) {
+            return;
+        }
+        ALOGE("Backend AIDL Codec2 component died");
+        {
+            std::lock_guard<std::mutex> lock(comp->workMutex);
+            comp->pendingWork.clear();
+        }
+        std::shared_ptr<C2Component::Listener> listener;
+        std::weak_ptr<C2Component> parent;
+        {
+            std::lock_guard<std::mutex> lock(comp->listenerMutex);
+            listener = comp->listener;
+            parent = comp->parentComponent;
+        }
+        if (listener) {
+            listener->onError_nb(parent, static_cast<uint32_t>(C2_CORRUPTED));
+        }
+    }
+
+    static void onBinderUnlinked(void* cookie) {
+        delete static_cast<std::weak_ptr<ComponentState>*>(cookie);
+    }
+
     std::shared_ptr<c2_aidl::IComponent> aidlComp;
     std::shared_ptr<c2_aidl::IConfigurable> aidlConfigurable;
     std::shared_ptr<AidlListener> aidlListener;
+    ::ndk::ScopedAIBinder_DeathRecipient deathRecipient;
     c2_aidl::utils::DefaultBufferPoolSender bufferPoolSender;
 
     std::mutex workMutex;
@@ -212,6 +260,52 @@ DolbyC2Client::Interface::Interface(std::shared_ptr<c2_aidl::IConfigurable> conf
     : mConfigurable(std::move(configurable)) {}
 
 DolbyC2Client::Interface::~Interface() = default;
+
+c2_status_t DolbyC2Client::Interface::configOneByOne(
+        const std::vector<C2Param*>& params,
+        c2_blocking_t mayBlock,
+        std::vector<std::unique_ptr<C2SettingResult>>* failures) {
+    size_t applied = 0;
+    c2_status_t lastErr = C2_OK;
+    for (C2Param* param : params) {
+        if (!param) {
+            continue;
+        }
+        std::vector<C2Param*> single = {param};
+        c2_aidl::Params aidlParams;
+        if (!c2_aidl::utils::CreateParamsBlob(&aidlParams, single)) {
+            ALOGE("Interface::config: CreateParamsBlob failed (single)");
+            return C2_CORRUPTED;
+        }
+        c2_aidl::IConfigurable::ConfigResult singleResult;
+        ::ndk::ScopedAStatus transStatus = mConfigurable->config(
+                aidlParams, (mayBlock == C2_MAY_BLOCK), &singleResult);
+        c2_status_t singleStatus = getC2Status(transStatus, "Interface::config(single)");
+        if (singleStatus != C2_OK) {
+            return singleStatus;
+        }
+        singleStatus = static_cast<c2_status_t>(singleResult.status.status);
+        if (singleStatus == C2_OK) {
+            if (!c2_aidl::utils::UpdateParamsFromBlob(single, singleResult.params)) {
+                ALOGE("Interface::config: UpdateParamsFromBlob failed (single)");
+                return C2_CORRUPTED;
+            }
+            ++applied;
+        } else {
+            logRefusedParam(param);
+            lastErr = singleStatus;
+            if (failures) {
+                for (const c2_aidl::SettingResult& sf : singleResult.failures) {
+                    std::unique_ptr<C2SettingResult> c2sr;
+                    if (c2_aidl::utils::FromAidl(&c2sr, sf)) {
+                        failures->emplace_back(std::move(c2sr));
+                    }
+                }
+            }
+        }
+    }
+    return (applied > 0) ? C2_OK : lastErr;
+}
 
 c2_status_t DolbyC2Client::Interface::config(
         const std::vector<C2Param*>& params,
@@ -233,6 +327,49 @@ c2_status_t DolbyC2Client::Interface::config(
         return status;
     }
     status = static_cast<c2_status_t>(result.status.status);
+
+    // Retry without codec-refused params (e.g. QTI rejecting IMPLEMENTATION_DEFINED).
+    if (status != C2_OK && params.size() > 1) {
+        if (!result.failures.empty()) {
+            std::unordered_set<uint32_t> refusedTypes;
+            for (const c2_aidl::SettingResult& sf : result.failures) {
+                C2Param::Index idx(static_cast<uint32_t>(sf.field.paramOrField.index));
+                refusedTypes.insert(idx.typeIndex());
+            }
+            std::vector<C2Param*> accepted;
+            accepted.reserve(params.size());
+            for (C2Param* param : params) {
+                if (!param) {
+                    continue;
+                }
+                if (refusedTypes.count(C2Param::Index(param->index()).typeIndex()) > 0) {
+                    logRefusedParam(param);
+                } else {
+                    accepted.push_back(param);
+                }
+            }
+            if (!accepted.empty() && accepted.size() < params.size()) {
+                c2_aidl::Params retryAidlParams;
+                if (c2_aidl::utils::CreateParamsBlob(&retryAidlParams, accepted)) {
+                    c2_aidl::IConfigurable::ConfigResult retryResult;
+                    ::ndk::ScopedAStatus retryTrans = mConfigurable->config(
+                            retryAidlParams, (mayBlock == C2_MAY_BLOCK), &retryResult);
+                    c2_status_t retryStatus = getC2Status(retryTrans, "Interface::config(retry)");
+                    if (retryStatus == C2_OK &&
+                        static_cast<c2_status_t>(retryResult.status.status) == C2_OK) {
+                        if (!c2_aidl::utils::UpdateParamsFromBlob(accepted, retryResult.params)) {
+                            ALOGE("Interface::config: UpdateParamsFromBlob failed (retry)");
+                            return C2_CORRUPTED;
+                        }
+                        return C2_OK;
+                    }
+                }
+            }
+        } else {
+            return configOneByOne(params, mayBlock, failures);
+        }
+    }
+
     if (failures) {
         size_t i = failures->size();
         failures->resize(i + result.failures.size());
@@ -321,6 +458,12 @@ c2_status_t DolbyC2Client::Interface::query(
             }
         }
         ++it;
+    }
+    while (i < stackParams.size()) {
+        if (stackParams[i]) {
+            stackParams[i]->invalidate();
+        }
+        ++i;
     }
     if (status == C2_OK && indices.size() != numQueried) {
         status = C2_BAD_INDEX;
@@ -513,6 +656,18 @@ c2_status_t DolbyC2Client::createComponent(std::string name) {
     state->aidlComp = std::move(aidlComp);
     state->aidlConfigurable = std::move(aidlConfigurable);
     state->bufferPoolSender.setReceiver(mHostPoolManager);
+    if (__builtin_available(android 33, *)) {
+        state->deathRecipient.set(AIBinder_DeathRecipient_new(ComponentState::onBinderDied));
+        AIBinder_DeathRecipient_setOnUnlinked(state->deathRecipient.get(),
+                                              ComponentState::onBinderUnlinked);
+        auto* weakCookie = new std::weak_ptr<ComponentState>(state);
+        if (AIBinder_linkToDeath(state->aidlComp->asBinder().get(), state->deathRecipient.get(),
+                                 weakCookie) != STATUS_OK) {
+            ALOGW("createComponent(%s): AIBinder_linkToDeath failed", name.c_str());
+            delete weakCookie;
+            state->deathRecipient.set(nullptr);
+        }
+    }
     mComp = std::move(state);
 
     ALOGI("createComponent(%s): created AIDL backend component", name.c_str());
@@ -563,7 +718,12 @@ c2_status_t DolbyC2Client::stop() {
     if (!mComp || !mComp->aidlComp) {
         return C2_NO_INIT;
     }
-    return getC2Status(mComp->aidlComp->stop(), "stop");
+    c2_status_t status = getC2Status(mComp->aidlComp->stop(), "stop");
+    if (status == C2_OK) {
+        std::lock_guard<std::mutex> lock(mComp->workMutex);
+        mComp->pendingWork.clear();
+    }
+    return status;
 }
 
 c2_status_t DolbyC2Client::drain(C2Component::drain_mode_t mode) {
@@ -580,7 +740,12 @@ c2_status_t DolbyC2Client::reset() {
     if (!mComp || !mComp->aidlComp) {
         return C2_NO_INIT;
     }
-    return getC2Status(mComp->aidlComp->reset(), "reset");
+    c2_status_t status = getC2Status(mComp->aidlComp->reset(), "reset");
+    {
+        std::lock_guard<std::mutex> lock(mComp->workMutex);
+        mComp->pendingWork.clear();
+    }
+    return status;
 }
 
 c2_status_t DolbyC2Client::release() {
@@ -646,12 +811,13 @@ c2_status_t DolbyC2Client::queue(std::list<std::unique_ptr<C2Work>>* items) {
         return C2_CORRUPTED;
     }
 
-    std::list<uint64_t> queuedIndices;
+    std::vector<C2Work*> queuedPtrs;
+    queuedPtrs.reserve(items->size());
     {
         std::lock_guard<std::mutex> lock(mComp->workMutex);
         for (std::unique_ptr<C2Work>& work : *items) {
             if (work) {
-                queuedIndices.push_back(work->input.ordinal.frameIndex.peeku());
+                queuedPtrs.push_back(work.get());
                 mComp->pendingWork.push_back(std::move(work));
             }
         }
@@ -659,15 +825,20 @@ c2_status_t DolbyC2Client::queue(std::list<std::unique_ptr<C2Work>>* items) {
 
     c2_status_t status = getC2Status(mComp->aidlComp->queue(workBundle), "queue");
     if (status != C2_OK) {
-        std::lock_guard<std::mutex> lock(mComp->workMutex);
-        for (uint64_t frameIndex : queuedIndices) {
-            for (auto it = mComp->pendingWork.begin(); it != mComp->pendingWork.end(); ++it) {
-                if (*it && (*it)->input.ordinal.frameIndex.peeku() == frameIndex) {
-                    mComp->pendingWork.erase(it);
-                    break;
+        std::list<std::unique_ptr<C2Work>> restored;
+        {
+            std::lock_guard<std::mutex> lock(mComp->workMutex);
+            for (C2Work* ptr : queuedPtrs) {
+                for (auto it = mComp->pendingWork.begin(); it != mComp->pendingWork.end(); ++it) {
+                    if (it->get() == ptr) {
+                        restored.push_back(std::move(*it));
+                        mComp->pendingWork.erase(it);
+                        break;
+                    }
                 }
             }
         }
+        *items = std::move(restored);
     }
     return status;
 }
