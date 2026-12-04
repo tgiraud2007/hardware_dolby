@@ -117,8 +117,7 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     libaudio_aidl_conversion_common_ndk_prebuilt \
     libdlbvolaidl \
-    libswdapaidl \
-    libswgamedapaidl
+    libswdapaidl
 
 # Dolby Vision (AIDL Codec2 service + open-source AIDL DolbyC2Client bridge + stock marble decoders)
 PRODUCT_COPY_FILES += \
